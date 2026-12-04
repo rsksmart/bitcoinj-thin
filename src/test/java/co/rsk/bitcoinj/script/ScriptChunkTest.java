@@ -178,39 +178,57 @@ public class ScriptChunkTest {
     }
 
     @Test
-    public void decodePositiveN_forNumberWithoutMinimalEncoding_throwsIAE() {
+    public void decodePositiveN_forNumberWithoutMinimalEncoding_returnsNumber() {
         byte zero = 0x00;
+        for (int i = 1; i < 16; i++) {
+            byte[] numberWithoutMinimalEncoding = new byte[] {(byte) i, zero};
+            ScriptChunk chunk = new ScriptBuilder().data(numberWithoutMinimalEncoding).build().getChunks().get(0);
 
-        // from 1 to 15, numbers are small numbers and therefore pushed as opcodes
-        // with null chunk data
-        for (int i=1; i<16; i++) {
-            byte[] numWithoutMinimalEncoding = new byte[] {(byte) i, zero};
-
-            ScriptBuilder builder = new ScriptBuilder();
-            builder.data(numWithoutMinimalEncoding);
-            Script script = builder.build();
-
-            ScriptChunk chunk = script.chunks.get(0);
-            assertFalse(chunk.isPositiveN());
-            assertThrows(IllegalArgumentException.class, chunk::decodePositiveN);
+            assertTrue(chunk.isPositiveN());
+            assertEquals(i, chunk.decodePositiveN());
         }
+    }
 
-        for (int n=4; n<20; n++) {
-            int i = (1 << n); // i = (2^n)
-            ScriptBuilder builder = new ScriptBuilder();
-            ScriptChunk chunk = builder.number(i).build().getChunks().get(0);
-            byte[] chunkData = chunk.data;
+    @Test
+    public void decodePositiveN_forZeroPushedAsData_returnsZero() {
+        byte[] zeroAsData = new byte[] {0x00};
+        ScriptChunk chunk = new ScriptBuilder().data(zeroAsData).build().getChunks().get(0);
 
-            // add zero padding so the number does not have minimal encoding
-            byte [] numWithoutMinimalEncoding = Arrays.copyOf(chunkData, chunkData.length + 1);
-            numWithoutMinimalEncoding[chunkData.length] = zero;
+        assertTrue(chunk.isPositiveN());
+        assertEquals(0, chunk.decodePositiveN());
+    }
 
-            // build the chunk for the number without minimal encoding
-            builder = new ScriptBuilder();
-            ScriptChunk newChunk = builder.data(numWithoutMinimalEncoding).build().chunks.get(0);
-            assertFalse(newChunk.isPositiveN());
-            assertThrows(IllegalArgumentException.class, newChunk::decodePositiveN);
+    @Test
+    public void decodePositiveN_forBigNumberWithoutMinimalEncoding_returnsNumber() {
+        byte zero = 0x00;
+        for (int n = 4; n < 20; n++) {
+            int i = 1 << n; // i = 2^n
+            byte[] numberData = new ScriptBuilder().number(i).build().getChunks().get(0).data;
+            byte[] numberWithoutMinimalEncoding = Arrays.copyOf(numberData, numberData.length + 1);
+            numberWithoutMinimalEncoding[numberData.length] = zero;
+            ScriptChunk chunk = new ScriptBuilder().data(numberWithoutMinimalEncoding).build().getChunks().get(0);
+
+            assertTrue(chunk.isPositiveN());
+            assertEquals(i, chunk.decodePositiveN());
         }
+    }
+
+    @Test
+    public void decodePositiveN_forNumberWithoutMinimalEncodingLargerThan4Bytes_throwsIAE() {
+        byte[] numberWithoutMinimalEncoding = new byte[] {0x01, 0x00, 0x00, 0x00, 0x00};
+        ScriptChunk chunk = new ScriptBuilder().data(numberWithoutMinimalEncoding).build().getChunks().get(0);
+
+        assertFalse(chunk.isPositiveN());
+        assertThrows(IllegalArgumentException.class, chunk::decodePositiveN);
+    }
+
+    @Test
+    public void decodePositiveN_forOpZeroParsedFromProgram_throwsAIOOBE() {
+        byte[] program = new byte[] {(byte) ScriptOpCodes.OP_0};
+        ScriptChunk chunk = new Script(program).getChunks().get(0);
+
+        assertThrows(ArrayIndexOutOfBoundsException.class, chunk::isPositiveN);
+        assertThrows(ArrayIndexOutOfBoundsException.class, chunk::decodePositiveN);
     }
 
     @Test
