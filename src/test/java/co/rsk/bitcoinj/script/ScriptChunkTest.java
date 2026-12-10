@@ -181,9 +181,9 @@ public class ScriptChunkTest {
     public void decodePositiveN_forNumberWithoutMinimalEncoding_throwsIAE() {
         byte zero = 0x00;
 
-        // from 1 to 15, numbers are small numbers and therefore pushed as opcodes
+        // from 1 to 16, numbers are small numbers and therefore pushed as opcodes
         // with null chunk data
-        for (int i=1; i<16; i++) {
+        for (int i=1; i<=16; i++) {
             byte[] numWithoutMinimalEncoding = new byte[] {(byte) i, zero};
 
             ScriptBuilder builder = new ScriptBuilder();
@@ -195,7 +195,8 @@ public class ScriptChunkTest {
             assertThrows(IllegalArgumentException.class, chunk::decodePositiveN);
         }
 
-        for (int n=4; n<20; n++) {
+        // start at 2^5, since 2^4 = 16 is a small number pushed as an opcode with null chunk data
+        for (int n=5; n<20; n++) {
             int i = (1 << n); // i = (2^n)
             ScriptBuilder builder = new ScriptBuilder();
             ScriptChunk chunk = builder.number(i).build().getChunks().get(0);
